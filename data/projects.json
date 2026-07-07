@@ -1,0 +1,34 @@
+[
+    {
+        "project_id": "P001",
+        "name": "Migration ERP",
+        "approach": "Agile",
+        "cost": 120000,
+        "margin": 200000,
+        "risk": 25
+    },
+    {
+        "project_id": "P002",
+        "name": "Refonte CRM",
+        "approach": "Scrum",
+        "cost": 90000,
+        "margin": 150000,
+        "risk": 30
+    },
+    {
+        "project_id": "P003",
+        "name": "Data Warehouse",
+        "approach": "Waterfall",
+        "cost": 180000,
+        "margin": 260000,
+        "risk": 40
+    },
+    {
+        "project_id": "P004",
+        "name": "Application Mobile",
+        "approach": "Kanban",
+        "cost": 70000,
+        "margin": 95000,
+        "risk": 20
+    }
+]
