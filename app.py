@@ -70,6 +70,13 @@ html, body, [class*="st-"] {
     "Segoe UI", sans-serif;
 }
 
+/* Keep Streamlit's icon glyphs on their own font: the rule above would otherwise
+   render icon names (e.g. "expand_more") as plain text. */
+[data-testid="stIconMaterial"],
+[data-testid="stIconMaterial"] * {
+  font-family: "Material Symbols Rounded", "Material Symbols Outlined" !important;
+}
+
 .stApp { background: var(--canvas); color: var(--ink); }
 [data-testid="stHeader"] { background: rgba(244,247,251,.82); backdrop-filter: blur(12px); }
 [data-testid="stMainBlockContainer"] { max-width: 1480px; padding-top: 1.2rem; padding-bottom: 2.5rem; }
