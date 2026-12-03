@@ -2,6 +2,10 @@
 
 Fast Streamlit application for project portfolio allocation.
 
+![Executive overview of the Budget Decision System dashboard](assets/dashboard.png)
+
+<sub>Executive overview with the bundled four-project sample dataset (illustrative data).</sub>
+
 ## Improvements
 
 - Single, stable Streamlit entry point: no circular page imports.
