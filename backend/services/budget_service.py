@@ -1,165 +1,103 @@
-"""
-Service métier responsable de l'optimisation d'un portefeuille de projets.
-
-Responsabilités
----------------
-- Validation des données
-- Conversion Project -> Item
-- Choix de l'algorithme
-- Exécution de l'optimisation
-
-Ce service ne contient aucun algorithme.
-"""
+"""Application service coordinating portfolio optimization."""
 
 from __future__ import annotations
 
-import logging
+import math
 
 from backend.models.portfolio import Portfolio
-from backend.optimizers.exceptions import InvalidInputError
+from backend.optimizers.exceptions import InvalidInputError, ProblemTooLargeError
 from backend.optimizers.item import Item
 from backend.optimizers.optimization_result import OptimizationResult
 from backend.optimizers.optimizer_factory import OptimizerFactory
 from backend.validators.project_validator import ProjectValidator
 
-logger = logging.getLogger(__name__)
-
 
 class BudgetService:
-    """
-    Service principal d'optimisation budgétaire.
-    """
+    """Validate, transform and optimize a project portfolio."""
 
     @staticmethod
     def optimize_portfolio(
         portfolio: Portfolio,
         budget: float,
         optimizer_name: str = "knapsack",
+        *,
+        risk_aversion: float = 0.0,
+        fallback_to_greedy: bool = True,
         **kwargs,
     ) -> OptimizationResult:
-        """
-        Optimise un portefeuille de projets.
-
-        Parameters
-        ----------
-        portfolio : Portfolio
-            Portefeuille à optimiser.
-
-        budget : float
-            Budget maximal disponible.
-
-        optimizer_name : str
-            Nom de l'algorithme d'optimisation.
-
-        **kwargs
-            Paramètres supplémentaires transmis à l'optimiseur.
-
-        Returns
-        -------
-        OptimizationResult
-            Résultat de l'optimisation.
-        """
-
-        # -------------------------------------------------
-        # Validation
-        # -------------------------------------------------
-
-        if portfolio is None:
-            raise InvalidInputError(
-                "Le portefeuille ne peut pas être None."
-            )
-
-        if not isinstance(portfolio, Portfolio):
-            raise InvalidInputError(
-                "portfolio doit être une instance de Portfolio."
-            )
-
-        if not isinstance(budget, (int, float)):
-            raise InvalidInputError(
-                "Le budget doit être un nombre."
-            )
-
-        if budget < 0:
-            raise InvalidInputError(
-                "Le budget doit être positif ou nul."
-            )
-
-        if not isinstance(optimizer_name, str):
-            raise InvalidInputError(
-                "Le nom de l'optimiseur doit être une chaîne de caractères."
-            )
-
-        optimizer_name = optimizer_name.strip().lower()
-
-        if not optimizer_name:
-            raise InvalidInputError(
-                "Le nom de l'optimiseur est obligatoire."
-            )
-
         ProjectValidator.validate_portfolio(portfolio)
 
-        projects = portfolio.projects
+        if isinstance(budget, bool) or not isinstance(budget, (int, float)):
+            raise InvalidInputError("Le budget doit être un nombre.")
+        budget = float(budget)
+        if not math.isfinite(budget) or budget < 0:
+            raise InvalidInputError("Le budget doit être positif, nul et fini.")
 
-        logger.info(
-            "Optimisation démarrée | Algorithme=%s | Budget=%s | Nb projets=%d",
-            optimizer_name,
-            budget,
-            len(projects),
-        )
-
-        # -------------------------------------------------
-        # Conversion Project -> Item
-        # -------------------------------------------------
+        if isinstance(risk_aversion, bool) or not isinstance(
+            risk_aversion,
+            (int, float),
+        ):
+            raise InvalidInputError("risk_aversion doit être un nombre.")
+        risk_aversion = float(risk_aversion)
+        if not 0 <= risk_aversion <= 1:
+            raise InvalidInputError("risk_aversion doit être compris entre 0 et 1.")
 
         items = [
             Item(
                 id=project.project_id,
                 weight=project.cost,
-                value=project.margin,
+                value=project.margin * (1 - risk_aversion * project.risk / 100),
+                raw_value=project.margin,
+                risk=project.risk,
             )
-            for project in projects
+            for project in portfolio.projects
         ]
 
-        # -------------------------------------------------
-        # Création de l'optimiseur
-        # -------------------------------------------------
+        optimizer = OptimizerFactory.create(optimizer_name)
+        fallback_used = False
 
-        optimizer = OptimizerFactory.create(
-            optimizer_name,
-            **kwargs,
+        try:
+            result = optimizer.optimize(items=items, capacity=budget, **kwargs)
+        except ProblemTooLargeError:
+            if not fallback_to_greedy or optimizer_name == "greedy":
+                raise
+            optimizer = OptimizerFactory.create("greedy")
+            result = optimizer.optimize(items=items, capacity=budget)
+            fallback_used = True
+
+        project_by_id = {
+            project.project_id: project for project in portfolio.projects
+        }
+        selected_projects = [
+            project_by_id[item.id]
+            for item in result.selected_items
+            if item.id in project_by_id
+        ]
+
+        actual_margin = sum(project.margin for project in selected_projects)
+        average_risk = (
+            sum(project.risk for project in selected_projects) / len(selected_projects)
+            if selected_projects
+            else 0.0
+        )
+        average_load = (
+            sum(project.operational_load for project in selected_projects)
+            / len(selected_projects)
+            if selected_projects
+            else 0.0
         )
 
-        # -------------------------------------------------
-        # Optimisation
-        # -------------------------------------------------
-
-        result = optimizer.optimize(
-            items=items,
-            capacity=budget,
-            **kwargs,
+        result.metadata.update(
+            {
+                "budget": budget,
+                "project_count": len(portfolio.projects),
+                "selected_count": len(selected_projects),
+                "actual_total_margin": actual_margin,
+                "average_risk": average_risk,
+                "average_operational_load": average_load,
+                "risk_aversion": risk_aversion,
+                "fallback_to_greedy": fallback_used,
+                "requested_algorithm": optimizer_name,
+            }
         )
-
-        # -------------------------------------------------
-        # Enrichissement du résultat
-        # -------------------------------------------------
-
-        if result.algorithm is None:
-            result.algorithm = optimizer_name
-
-        if result.metadata is None:
-            result.metadata = {}
-
-        result.metadata.setdefault("budget", budget)
-        result.metadata.setdefault("project_count", len(projects))
-        result.metadata.setdefault("selected_count", len(result.selected_items))
-
-        logger.info(
-            "Optimisation terminée | Algorithme=%s | Projets retenus=%d | "
-            "Valeur totale=%s | Budget utilisé=%s",
-            result.algorithm,
-            len(result.selected_items),
-            result.total_value,
-            result.total_weight,
-        )
-
         return result

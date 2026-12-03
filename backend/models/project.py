@@ -1,15 +1,4 @@
-"""
-Modèle représentant un projet d'investissement.
-
-Chaque projet possède :
-
-- un identifiant unique ;
-- un nom ;
-- une approche (A, B, C...) ;
-- un coût ;
-- une marge attendue ;
-- un niveau de risque.
-"""
+"""Domain model for an investment project."""
 
 from __future__ import annotations
 
@@ -18,48 +7,32 @@ from dataclasses import dataclass
 
 @dataclass(slots=True)
 class Project:
-    """
-    Représente un projet du portefeuille.
-    """
+    """A candidate project in the investment portfolio."""
 
     project_id: str
     name: str
     approach: str
-
-    # Budget nécessaire
     cost: float
-
-    # Gain attendu
     margin: float
-
-    # Niveau de risque
     risk: float
+    operational_load: float = 0.0
+
+    def __post_init__(self) -> None:
+        self.project_id = str(self.project_id).strip()
+        self.name = str(self.name).strip()
+        self.approach = str(self.approach).strip()
+        self.cost = float(self.cost)
+        self.margin = float(self.margin)
+        self.risk = float(self.risk)
+        self.operational_load = float(self.operational_load)
 
     @property
     def profitability(self) -> float:
-        """
-        Retourne la rentabilité du projet.
-
-        Returns
-        -------
-        float
-            Ratio marge / coût.
-        """
-
-        if self.cost <= 0:
-            return 0.0
-
-        return self.margin / self.cost
+        """Return the expected margin-to-cost ratio."""
+        return self.margin / self.cost if self.cost > 0 else 0.0
 
     def to_dict(self) -> dict[str, object]:
-        """
-        Convertit le projet en dictionnaire.
-
-        Returns
-        -------
-        dict[str, object]
-        """
-
+        """Convert the project to a JSON-serializable dictionary."""
         return {
             "project_id": self.project_id,
             "name": self.name,
@@ -67,15 +40,5 @@ class Project:
             "cost": self.cost,
             "margin": self.margin,
             "risk": self.risk,
+            "operational_load": self.operational_load,
         }
-
-    def __repr__(self) -> str:
-        return (
-            f"Project("
-            f"id='{self.project_id}', "
-            f"name='{self.name}', "
-            f"approach='{self.approach}', "
-            f"cost={self.cost}, "
-            f"margin={self.margin}, "
-            f"risk={self.risk})"
-        )

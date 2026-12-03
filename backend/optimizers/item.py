@@ -1,49 +1,22 @@
-"""
-Objet utilisé par les algorithmes d'optimisation.
-"""
+"""Lightweight item consumed by portfolio optimizers."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
 
-@dataclass(slots=True)
+@dataclass(slots=True, frozen=True)
 class Item:
-    """
-    Élément manipulé par les algorithmes d'optimisation.
-
-    Attributes
-    ----------
-    id : str
-        Identifiant unique de l'élément.
-
-    weight : float
-        Coût ou budget requis.
-
-    value : float
-        Valeur apportée (marge, bénéfice, score...).
-    """
+    """Optimization representation of a project."""
 
     id: str
     weight: float
     value: float
+    raw_value: float = 0.0
+    risk: float = 0.0
 
     @property
     def ratio(self) -> float:
-        """
-        Retourne le ratio valeur / coût.
-
-        Utilisé principalement par l'algorithme glouton.
-        """
-
-        if self.weight <= 0:
-            return 0.0
-
+        if self.weight == 0:
+            return float("inf") if self.value > 0 else 0.0
         return self.value / self.weight
-
-    def __repr__(self) -> str:
-        return (
-            f"Item(id='{self.id}', "
-            f"weight={self.weight}, "
-            f"value={self.value})"
-        )

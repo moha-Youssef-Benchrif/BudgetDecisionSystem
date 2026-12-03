@@ -1,25 +1,4 @@
-"""
-Factory responsable de la création des optimiseurs.
-
-Cette classe centralise l'instanciation des différents algorithmes
-d'optimisation (Knapsack, Greedy, Pareto, Monte Carlo, etc.).
-
-Elle permet au BudgetService de rester totalement indépendant
-des implémentations concrètes des optimiseurs.
-
-Architecture utilisée :
-
-BudgetService
-      │
-      ▼
-OptimizerFactory
-      │
-      ▼
-BaseOptimizer
-   ▲        ▲         ▲             ▲
-   │        │         │             │
-Knapsack  Greedy   Pareto   MonteCarlo
-"""
+"""Factory for portfolio optimizers."""
 
 from __future__ import annotations
 
@@ -34,119 +13,40 @@ from backend.optimizers.exceptions import InvalidInputError
 
 
 class OptimizerFactory:
-    """
-    Factory permettant de créer dynamiquement
-    un optimiseur à partir de son nom.
-    """
+    """Create optimizer instances from stable public names."""
 
     _OPTIMIZERS: dict[str, Type[BaseOptimizer]] = {
-        "greedy": GreedyOptimizer,
         "knapsack": KnapsackOptimizer,
+        "greedy": GreedyOptimizer,
         "pareto": ParetoOptimizer,
         "monte_carlo": MonteCarloOptimizer,
     }
 
     @classmethod
-    def create(
-        cls,
-        optimizer_name: str,
-        **kwargs,
-    ) -> BaseOptimizer:
-        """
-        Crée une instance d'un optimiseur.
-
-        Parameters
-        ----------
-        optimizer_name : str
-            Nom de l'algorithme.
-
-        **kwargs
-            Paramètres transmis au constructeur.
-
-        Returns
-        -------
-        BaseOptimizer
-            Instance de l'optimiseur demandé.
-
-        Raises
-        ------
-        InvalidInputError
-            Si le nom est invalide ou inconnu.
-        """
-
+    def create(cls, optimizer_name: str) -> BaseOptimizer:
         if not isinstance(optimizer_name, str):
-            raise InvalidInputError(
-                "Le nom de l'optimiseur doit être une chaîne de caractères."
-            )
-
-        normalized_name = optimizer_name.strip().lower()
-
-        if not normalized_name:
-            raise InvalidInputError(
-                "Le nom de l'optimiseur est obligatoire."
-            )
-
-        optimizer_class = cls._OPTIMIZERS.get(normalized_name)
-
+            raise InvalidInputError("Le nom de l'optimiseur doit être une chaîne.")
+        normalized = optimizer_name.strip().lower()
+        optimizer_class = cls._OPTIMIZERS.get(normalized)
         if optimizer_class is None:
-            available = ", ".join(sorted(cls._OPTIMIZERS.keys()))
+            available = ", ".join(cls.available_optimizers())
             raise InvalidInputError(
-                f"Optimiseur inconnu : '{optimizer_name}'. "
-                f"Optimiseurs disponibles : {available}."
+                f"Optimiseur inconnu : '{optimizer_name}'. Disponibles : {available}."
             )
-
-        return optimizer_class(**kwargs)
+        return optimizer_class()
 
     @classmethod
-    def register(
-        cls,
-        name: str,
-        optimizer_class: Type[BaseOptimizer],
-    ) -> None:
-        """
-        Enregistre dynamiquement un nouvel optimiseur.
-
-        Parameters
-        ----------
-        name : str
-            Nom de l'optimiseur à enregistrer.
-
-        optimizer_class : Type[BaseOptimizer]
-            Classe de l'optimiseur.
-
-        Raises
-        ------
-        InvalidInputError
-            Si le nom est invalide.
-        TypeError
-            Si la classe n'hérite pas de BaseOptimizer.
-        """
-
-        if not isinstance(name, str):
-            raise InvalidInputError(
-                "Le nom de l'optimiseur doit être une chaîne de caractères."
-            )
-
-        normalized_name = name.strip().lower()
-
-        if not normalized_name:
-            raise InvalidInputError(
-                "Le nom de l'optimiseur est obligatoire."
-            )
-
+    def register(cls, name: str, optimizer_class: Type[BaseOptimizer]) -> None:
+        normalized = name.strip().lower() if isinstance(name, str) else ""
+        if not normalized:
+            raise InvalidInputError("Le nom de l'optimiseur est obligatoire.")
         if not isinstance(optimizer_class, type) or not issubclass(
             optimizer_class,
             BaseOptimizer,
         ):
-            raise TypeError(
-                "optimizer_class doit hériter de BaseOptimizer."
-            )
-
-        cls._OPTIMIZERS[normalized_name] = optimizer_class
+            raise TypeError("optimizer_class doit hériter de BaseOptimizer.")
+        cls._OPTIMIZERS[normalized] = optimizer_class
 
     @classmethod
     def available_optimizers(cls) -> list[str]:
-        """
-        Retourne la liste des optimiseurs disponibles.
-        """
-        return sorted(cls._OPTIMIZERS.keys())
+        return sorted(cls._OPTIMIZERS)

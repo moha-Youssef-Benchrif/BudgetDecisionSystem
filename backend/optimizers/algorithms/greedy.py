@@ -1,13 +1,4 @@
-"""
-Greedy Optimizer
-================
-
-Sélectionne les projets selon le meilleur ratio valeur / coût
-jusqu'à épuisement du budget disponible.
-
-Cet algorithme est très rapide (O(n log n)) mais ne garantit pas
-la solution optimale comme le Knapsack.
-"""
+"""Fast greedy optimizer."""
 
 from __future__ import annotations
 
@@ -18,83 +9,36 @@ from backend.optimizers.optimization_result import OptimizationResult
 
 
 class GreedyOptimizer(BaseOptimizer):
-    """
-    Optimiseur glouton basé sur le ratio valeur / coût.
-    """
+    """Select items by descending adjusted-value-to-cost ratio."""
 
     name = "greedy"
 
-    def optimize(
-        self,
-        items: list[Item],
-        capacity: float,
-        **constraints,
-    ) -> OptimizationResult:
-        """
-        Optimise le portefeuille à l'aide d'un algorithme glouton.
-
-        Parameters
-        ----------
-        items : list[Item]
-            Liste des éléments à optimiser.
-
-        capacity : float
-            Budget maximal.
-
-        Returns
-        -------
-        OptimizationResult
-            Résultat de l'optimisation.
-        """
-
-        if not items:
-            return OptimizationResult(algorithm=self.name)
-
-        if not isinstance(capacity, (int, float)):
-            raise InvalidInputError(
-                "`capacity` doit être un nombre."
-            )
-
+    def optimize(self, items: list[Item], capacity: float, **constraints) -> OptimizationResult:
+        if isinstance(capacity, bool) or not isinstance(capacity, (int, float)):
+            raise InvalidInputError("`capacity` doit être un nombre.")
         if capacity < 0:
-            raise InvalidInputError(
-                "`capacity` doit être positive ou nulle."
-            )
-
+            raise InvalidInputError("`capacity` doit être positive ou nulle.")
         for item in items:
-            if not isinstance(item, Item):
-                raise InvalidInputError(
-                    "Tous les éléments doivent être des Item."
-                )
+            if not isinstance(item, Item) or item.weight < 0 or item.value < 0:
+                raise InvalidInputError("Tous les éléments doivent être des Item valides.")
 
-            if item.weight < 0:
-                raise InvalidInputError(
-                    f"Item '{item.id}' possède un poids négatif."
-                )
-
-            if item.value < 0:
-                raise InvalidInputError(
-                    f"Item '{item.id}' possède une valeur négative."
-                )
-
-        sorted_items = sorted(
+        ordered = sorted(
             items,
-            key=lambda item: item.ratio,
+            key=lambda item: (item.ratio, item.value, -item.weight),
             reverse=True,
         )
-
-        selected_items: list[Item] = []
+        selected: list[Item] = []
         total_weight = 0.0
-        total_value = 0.0
 
-        for item in sorted_items:
-            if total_weight + item.weight <= capacity:
-                selected_items.append(item)
+        for item in ordered:
+            if total_weight + item.weight <= capacity + 1e-9:
+                selected.append(item)
                 total_weight += item.weight
-                total_value += item.value
 
         return OptimizationResult(
-            selected_items=selected_items,
-            total_value=total_value,
-            total_weight=total_weight,
+            selected_items=selected,
+            total_value=sum(item.value for item in selected),
+            total_weight=sum(item.weight for item in selected),
             algorithm=self.name,
+            metadata={"is_exact": False, "complexity": "O(n log n)"},
         )

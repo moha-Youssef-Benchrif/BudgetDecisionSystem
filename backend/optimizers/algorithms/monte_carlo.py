@@ -1,19 +1,8 @@
-"""
-Optimiseur Monte Carlo pour la sélection de projets.
-
-L'algorithme génère aléatoirement un grand nombre de portefeuilles
-respectant la contrainte budgétaire, puis conserve la meilleure
-solution trouvée selon la valeur totale maximale.
-
-Le résultat retourne :
-- la meilleure solution trouvée ;
-- des statistiques de simulation dans metadata.
-"""
+"""Monte Carlo portfolio optimizer."""
 
 from __future__ import annotations
 
 import random
-from typing import Any
 
 from backend.optimizers.base_optimizer import BaseOptimizer
 from backend.optimizers.exceptions import InvalidInputError
@@ -22,243 +11,91 @@ from backend.optimizers.optimization_result import OptimizationResult
 
 
 class MonteCarloOptimizer(BaseOptimizer):
-    """
-    Optimiseur basé sur une simulation Monte Carlo.
-    """
+    """Search random feasible portfolios with deterministic seeding support."""
 
     name = "monte_carlo"
 
-    def optimize(
-        self,
-        items: list[Item],
-        capacity: float,
-        **constraints,
-    ) -> OptimizationResult:
-        """
-        Lance une simulation Monte Carlo pour trouver un portefeuille
-        performant sous contrainte de budget.
-
-        Parameters
-        ----------
-        items : list[Item]
-            Liste des projets disponibles.
-
-        capacity : float
-            Budget maximal autorisé.
-
-        **constraints
-            Paramètres optionnels :
-            - iterations : int
-                Nombre de simulations à exécuter.
-            - seed : int | None
-                Graine aléatoire pour reproductibilité.
-
-        Returns
-        -------
-        OptimizationResult
-            Résultat contenant la meilleure solution trouvée et
-            les statistiques de simulation.
-        """
-        self._validate_inputs(items, capacity)
-
+    def optimize(self, items: list[Item], capacity: float, **constraints) -> OptimizationResult:
+        self._validate(items, capacity)
         if not items:
             return OptimizationResult(algorithm=self.name)
 
-        iterations = constraints.get("iterations", 5000)
-        seed = constraints.get("seed")
+        iterations = constraints.get("iterations", 3_000)
+        seed = constraints.get("seed", 42)
+        sample_limit = int(constraints.get("sample_limit", 4_000))
 
-        if not isinstance(iterations, int):
-            raise InvalidInputError(
-                "`iterations` doit être un entier."
-            )
-
-        if iterations <= 0:
-            raise InvalidInputError(
-                "`iterations` doit être strictement positif."
-            )
-
+        if isinstance(iterations, bool) or not isinstance(iterations, int) or iterations <= 0:
+            raise InvalidInputError("`iterations` doit être un entier strictement positif.")
+        if iterations > 100_000:
+            raise InvalidInputError("`iterations` ne peut pas dépasser 100 000.")
         if seed is not None and not isinstance(seed, int):
-            raise InvalidInputError(
-                "`seed` doit être un entier ou None."
-            )
+            raise InvalidInputError("`seed` doit être un entier ou None.")
 
         rng = random.Random(seed)
-
         best_items: list[Item] = []
         best_value = 0.0
         best_weight = 0.0
+        values: list[float] = []
+        weights: list[float] = []
+        stride = max(1, iterations // max(1, sample_limit))
 
-        simulated_values: list[float] = []
-        simulated_weights: list[float] = []
-        feasible_count = 0
+        # Greedy baseline prevents a random run from returning an obviously weak result.
+        baseline = sorted(items, key=lambda item: item.ratio, reverse=True)
+        baseline_selected: list[Item] = []
+        baseline_weight = 0.0
+        for item in baseline:
+            if baseline_weight + item.weight <= capacity + 1e-9:
+                baseline_selected.append(item)
+                baseline_weight += item.weight
+        best_items = baseline_selected
+        best_value = sum(item.value for item in best_items)
+        best_weight = sum(item.weight for item in best_items)
 
-        for _ in range(iterations):
-            solution = self._generate_random_solution(
-                items=items,
-                capacity=capacity,
-                rng=rng,
-            )
+        for iteration in range(iterations):
+            shuffled = items[:]
+            rng.shuffle(shuffled)
+            selected: list[Item] = []
+            total_weight = 0.0
+            total_value = 0.0
 
-            total_value = solution["total_value"]
-            total_weight = solution["total_weight"]
-            selected_items = solution["selected_items"]
+            for item in shuffled:
+                if rng.random() < 0.5 and total_weight + item.weight <= capacity + 1e-9:
+                    selected.append(item)
+                    total_weight += item.weight
+                    total_value += item.value
 
-            simulated_values.append(total_value)
-            simulated_weights.append(total_weight)
+            if iteration % stride == 0 and len(values) < sample_limit:
+                values.append(total_value)
+                weights.append(total_weight)
 
-            if selected_items:
-                feasible_count += 1
-
-            if self._is_better_solution(
-                candidate_value=total_value,
-                candidate_weight=total_weight,
-                best_value=best_value,
-                best_weight=best_weight,
-            ):
-                best_items = selected_items
+            if (total_value, -total_weight) > (best_value, -best_weight):
+                best_items = selected
                 best_value = total_value
                 best_weight = total_weight
-
-        metadata = self._build_metadata(
-            iterations=iterations,
-            feasible_count=feasible_count,
-            simulated_values=simulated_values,
-            simulated_weights=simulated_weights,
-        )
 
         return OptimizationResult(
             selected_items=best_items,
             total_value=best_value,
             total_weight=best_weight,
             algorithm=self.name,
-            metadata=metadata,
+            metadata={
+                "iterations": iterations,
+                "seed": seed,
+                "sampled_iterations": len(values),
+                "average_value": sum(values) / len(values) if values else 0.0,
+                "average_weight": sum(weights) / len(weights) if weights else 0.0,
+                "simulated_values": values,
+                "simulated_weights": weights,
+                "is_exact": False,
+            },
         )
 
-    def _validate_inputs(
-        self,
-        items: list[Item],
-        capacity: float,
-    ) -> None:
-        """
-        Valide les données d'entrée.
-        """
-        if not isinstance(capacity, (int, float)):
+    @staticmethod
+    def _validate(items: list[Item], capacity: float) -> None:
+        if isinstance(capacity, bool) or not isinstance(capacity, (int, float)):
             raise InvalidInputError("`capacity` doit être un nombre.")
-
         if capacity < 0:
             raise InvalidInputError("`capacity` doit être positive ou nulle.")
-
         for item in items:
-            if not isinstance(item, Item):
-                raise InvalidInputError(
-                    "Tous les éléments doivent être des instances de Item."
-                )
-
-            if item.weight < 0:
-                raise InvalidInputError(
-                    f"Item '{item.id}' possède un poids négatif."
-                )
-
-            if item.value < 0:
-                raise InvalidInputError(
-                    f"Item '{item.id}' possède une valeur négative."
-                )
-
-    def _generate_random_solution(
-        self,
-        items: list[Item],
-        capacity: float,
-        rng: random.Random,
-    ) -> dict[str, Any]:
-        """
-        Génère une solution aléatoire respectant le budget.
-
-        La logique utilisée est la suivante :
-        - on mélange les projets ;
-        - on parcourt la liste ;
-        - pour chaque projet, on décide aléatoirement de l'ajouter ;
-        - on ne dépasse jamais le budget.
-        """
-        shuffled_items = items[:]
-        rng.shuffle(shuffled_items)
-
-        selected_items: list[Item] = []
-        total_value = 0.0
-        total_weight = 0.0
-
-        for item in shuffled_items:
-            should_select = rng.choice([True, False])
-
-            if not should_select:
-                continue
-
-            if total_weight + item.weight > capacity:
-                continue
-
-            selected_items.append(item)
-            total_weight += item.weight
-            total_value += item.value
-
-        return {
-            "selected_items": selected_items,
-            "total_value": total_value,
-            "total_weight": total_weight,
-        }
-
-    def _is_better_solution(
-        self,
-        candidate_value: float,
-        candidate_weight: float,
-        best_value: float,
-        best_weight: float,
-    ) -> bool:
-        """
-        Détermine si une solution candidate est meilleure
-        que la meilleure solution courante.
-
-        Critères :
-        1. valeur totale plus élevée ;
-        2. à valeur égale, poids total plus faible.
-        """
-        if candidate_value > best_value:
-            return True
-
-        if candidate_value == best_value and candidate_weight < best_weight:
-            return True
-
-        return False
-
-    def _build_metadata(
-        self,
-        iterations: int,
-        feasible_count: int,
-        simulated_values: list[float],
-        simulated_weights: list[float],
-    ) -> dict[str, Any]:
-        """
-        Construit les statistiques de simulation.
-        """
-        if simulated_values:
-            best_simulated_value = max(simulated_values)
-            average_value = sum(simulated_values) / len(simulated_values)
-        else:
-            best_simulated_value = 0.0
-            average_value = 0.0
-
-        if simulated_weights:
-            average_weight = sum(simulated_weights) / len(simulated_weights)
-        else:
-            average_weight = 0.0
-
-        return {
-            "iterations": iterations,
-            "feasible_count": feasible_count,
-            "feasible_ratio": (
-                feasible_count / iterations if iterations > 0 else 0.0
-            ),
-            "best_simulated_value": best_simulated_value,
-            "average_value": average_value,
-            "average_weight": average_weight,
-            "simulated_values": simulated_values,
-            "simulated_weights": simulated_weights,
-        }
+            if not isinstance(item, Item) or item.weight < 0 or item.value < 0:
+                raise InvalidInputError("Tous les éléments doivent être des Item valides.")
