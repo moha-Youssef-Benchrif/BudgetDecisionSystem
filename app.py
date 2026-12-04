@@ -79,7 +79,7 @@ html, body, [class*="st-"] {
 
 .stApp { background: var(--canvas); color: var(--ink); }
 [data-testid="stHeader"] { background: rgba(244,247,251,.82); backdrop-filter: blur(12px); }
-[data-testid="stMainBlockContainer"] { max-width: 1480px; padding-top: 1.2rem; padding-bottom: 2.5rem; }
+[data-testid="stMainBlockContainer"] { max-width: 1480px; padding-top: 4.5rem; padding-bottom: 2.5rem; }
 #MainMenu, footer { visibility: hidden; }
 
 [data-testid="stSidebar"] {
@@ -143,6 +143,8 @@ html, body, [class*="st-"] {
 .bds-topbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:1rem; }
 .bds-workspace { color:#7a8898; font-size:.65rem; font-weight:780; letter-spacing:.12em; text-transform:uppercase; }
 .bds-page-name { color:var(--ink); font-size:1.02rem; font-weight:790; margin-top:.18rem; letter-spacing:-.02em; }
+[data-testid="stMainBlockContainer"] [data-testid="stPopover"] { max-width:270px; margin-left:auto; }
+[data-testid="stMainBlockContainer"] [data-testid="stPopover"] button p { white-space:nowrap; }
 [data-testid="stMainBlockContainer"] [data-testid="stPopover"] button {
   min-height:44px; border:1px solid #dce4ee; border-radius:13px; background:#fff;
   color:#17304a; font-size:.76rem; font-weight:720; box-shadow:0 8px 24px rgba(18,40,63,.08);
@@ -402,7 +404,7 @@ def render_user_profile() -> None:
 
 
 def render_topbar(page_label: str) -> None:
-    left, right = st.columns([6.7, 1.7])
+    left, right = st.columns([4.2, 2.4])
     with left:
         icon = NAVIGATION[page_label][0]
         render_html(
