@@ -313,14 +313,19 @@ def render_dataframe(df: pd.DataFrame, *, key: str) -> None:
         hide_index=True,
         key=key,
         column_config={
-            "Cost": st.column_config.NumberColumn("Cost", format="€ %.0f"),
-            "Margin": st.column_config.NumberColumn("Margin", format="€ %.0f"),
-            "Risk": st.column_config.NumberColumn("Risk", format="%.1f %%"),
+            "Code": st.column_config.TextColumn("Code", width="small"),
+            "Approach": st.column_config.TextColumn("Approach", width="small"),
+            "Cost": st.column_config.NumberColumn("Cost (€)", format="localized", width="small"),
+            "Margin": st.column_config.NumberColumn("Margin (€)", format="localized", width="small"),
+            "Risk": st.column_config.NumberColumn("Risk", format="%.1f %%", width="small"),
             "Operational load": st.column_config.NumberColumn(
-                "Operational load",
+                "Load",
                 format="%.1f %%",
+                width="small",
+                help="Operational load",
             ),
-            "ROI": st.column_config.NumberColumn("ROI", format="%.1f %%"),
+            "ROI": st.column_config.NumberColumn("ROI", format="%.1f %%", width="small"),
+            "Decision": st.column_config.TextColumn("Decision", width="small"),
         },
     )
 
@@ -569,8 +574,8 @@ def render_result_summary(projects: list[Project], result: Any) -> None:
         hide_index=True,
         key="rationale_table",
         column_config={
-            "Cost": st.column_config.NumberColumn("Cost", format="€ %.0f"),
-            "Margin": st.column_config.NumberColumn("Margin", format="€ %.0f"),
+            "Cost": st.column_config.NumberColumn("Cost (€)", format="localized"),
+            "Margin": st.column_config.NumberColumn("Margin (€)", format="localized"),
             "Risk": st.column_config.ProgressColumn("Risk", format="%.1f %%", min_value=0, max_value=100),
             "ROI": st.column_config.NumberColumn("ROI", format="%.1f %%"),
             "Why": st.column_config.TextColumn("Why", width="large"),
@@ -920,9 +925,9 @@ def render_data(projects: list[Project]) -> None:
             approach = row1[2].selectbox("Approach", APPROACHES)
             row2 = st.columns(4)
             cost = row2[0].number_input("Cost (€)", min_value=0.0, step=5_000.0)
-            margin = row2[1].number_input("Expected margin (€)", min_value=0.0, step=5_000.0)
+            margin = row2[1].number_input("Margin (€)", min_value=0.0, step=5_000.0)
             risk = row2[2].number_input("Risk (%)", min_value=0.0, max_value=100.0, value=20.0)
-            load = row2[3].number_input("Operational load (%)", min_value=0.0, max_value=100.0, value=30.0)
+            load = row2[3].number_input("Load (%)", min_value=0.0, max_value=100.0, value=30.0)
             add_project = st.form_submit_button("Add project", type="primary", width="stretch")
         if add_project:
             try:
