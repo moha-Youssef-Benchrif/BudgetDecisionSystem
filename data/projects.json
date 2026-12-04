@@ -5,7 +5,8 @@
         "approach": "Agile",
         "cost": 120000,
         "margin": 200000,
-        "risk": 25
+        "risk": 25,
+        "operational_load": 35
     },
     {
         "project_id": "P002",
@@ -13,7 +14,8 @@
         "approach": "Scrum",
         "cost": 90000,
         "margin": 150000,
-        "risk": 30
+        "risk": 30,
+        "operational_load": 30
     },
     {
         "project_id": "P003",
@@ -21,7 +23,8 @@
         "approach": "Waterfall",
         "cost": 180000,
         "margin": 260000,
-        "risk": 40
+        "risk": 40,
+        "operational_load": 55
     },
     {
         "project_id": "P004",
@@ -29,6 +32,7 @@
         "approach": "Kanban",
         "cost": 70000,
         "margin": 95000,
-        "risk": 20
+        "risk": 20,
+        "operational_load": 25
     }
 ]

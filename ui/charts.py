@@ -53,7 +53,7 @@ def budget_gauge(used: float, budget: float) -> go.Figure:
         go.Indicator(
             mode="number+gauge",
             value=used,
-            number=dict(suffix=" €", valueformat=",.0f", font=dict(size=26, color=INK)),
+            number=dict(suffix=" €", valueformat=",.0f", font=dict(size=20, color=INK)),
             title=dict(
                 text=(
                     "Budget used"
@@ -62,7 +62,9 @@ def budget_gauge(used: float, budget: float) -> go.Figure:
                 ),
                 font=dict(size=14, color=INK),
             ),
-            domain=dict(x=[0.2, 1], y=[0.15, 0.85]),
+            # Leave room on the right for the value label so it never collides
+            # with the budget threshold line.
+            domain=dict(x=[0.2, 0.8], y=[0.15, 0.85]),
             gauge=dict(
                 shape="bullet",
                 axis=dict(range=[0, max(budget, used, 1.0)], tickformat=",.0f"),
@@ -114,11 +116,23 @@ def allocation_chart(df: pd.DataFrame, selected_ids: set[str]) -> go.Figure:
             ),
         )
     fig.update_yaxes(categoryorder="array", categoryarray=list(frame["Label"]))
-    fig.update_xaxes(title_text="Expected margin (€)", tickformat=",.0f")
+    # Pad the axis so the outside value label of the longest bar is not clipped.
+    top = float(frame["Margin"].max()) if len(frame) else 1.0
+    fig.update_xaxes(
+        title_text="Expected margin (€)",
+        tickformat=",.0f",
+        range=[0, top * 1.25],
+    )
     fig.update_layout(barmode="overlay", bargap=0.28)
     count = int(chosen.sum())
-    height = max(300, 52 + 34 * len(frame))
-    return chart_layout(fig, f"{count} of {len(frame)} projects selected", height=height)
+    height = max(320, 90 + 36 * len(frame))
+    chart_layout(fig, f"{count} of {len(frame)} projects selected", height=height)
+    # Keep the legend in its own band above the plot so it never covers a bar.
+    fig.update_layout(
+        margin=dict(l=30, r=20, t=90, b=30),
+        legend=dict(orientation="h", y=1.0, yanchor="bottom", x=1, xanchor="right"),
+    )
+    return fig
 
 
 def _front_envelope(risks: Sequence[float], margins: Sequence[float]) -> tuple[list[float], list[float]]:
